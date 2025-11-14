@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"net"
 	"os"
 )
@@ -20,9 +21,27 @@ func main() {
 		os.Exit(1)
 	}
 
-	_, err = l.Accept()
-	if err != nil {
-		fmt.Println("Error accepting connection: ", err.Error())
-		os.Exit(1)
+	defer l.Close()
+	for {
+		// Wait for a connection.
+		conn, err := l.Accept()
+		if err != nil {
+			log.Fatal(err)
+		}
+		// Handle the connection in a new goroutine.
+		// The loop then returns to accepting, so that
+		// multiple connections may be served concurrently.
+		go func(c net.Conn) {
+			_, err := c.Write([]byte("HTTP/1.1 200 OK\r\n\r\n"))
+
+			if err != nil {
+				log.Fatal(err)
+			}
+
+			fmt.Println("Server responding with 200")
+
+			// Shut down the connection.
+			c.Close()
+		}(conn)
 	}
 }
