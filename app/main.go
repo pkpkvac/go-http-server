@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"log"
 	"net"
 	"os"
+	"strings"
 )
 
 // Ensures gofmt doesn't remove the "net" and "os" imports above (feel free to remove this!)
@@ -32,16 +34,40 @@ func main() {
 		// The loop then returns to accepting, so that
 		// multiple connections may be served concurrently.
 		go func(c net.Conn) {
-			_, err := c.Write([]byte("HTTP/1.1 200 OK\r\n\r\n"))
 
-			if err != nil {
-				log.Fatal(err)
+			defer c.Close()
+
+			reader := bufio.NewReader(c)
+
+			str, errRs := reader.ReadString('\n')
+
+			if errRs != nil {
+				log.Print(errRs)
+				return
 			}
 
-			fmt.Println("Server responding with 200")
+			reqLine := strings.Fields(str)
 
-			// Shut down the connection.
-			c.Close()
+			if len(reqLine) == 3 && reqLine[1] == "/" {
+				// ensure you have exactly 3 fields (METHOD, PATH, VERSION)
+
+				_, err := c.Write([]byte("HTTP/1.1 200 OK\r\n\r\n"))
+
+				if err != nil {
+					log.Print(err)
+					return
+				}
+
+			} else {
+
+				_, err := c.Write([]byte("HTTP/1.1 404 Not Found\r\n\r\n"))
+
+				if err != nil {
+					log.Print(err)
+					return
+				}
+			}
+
 		}(conn)
 	}
 }
