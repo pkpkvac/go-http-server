@@ -48,26 +48,46 @@ func main() {
 
 			reqLine := strings.Fields(str)
 
-			if len(reqLine) == 3 && reqLine[1] == "/" {
-				// ensure you have exactly 3 fields (METHOD, PATH, VERSION)
+			if len(reqLine) == 3 && strings.HasPrefix(reqLine[1], "/") {
 
-				_, err := c.Write([]byte("HTTP/1.1 200 OK\r\n\r\n"))
+				reqTarget := reqLine[1]
 
-				if err != nil {
-					log.Print(err)
+				if strings.HasPrefix(reqTarget, "/echo/") {
+					echo, _ := strings.CutPrefix(reqTarget, "/echo/")
+
+					if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", len(echo), echo)); err != nil {
+						log.Print(err)
+					}
 					return
 				}
 
+				switch reqTarget {
+
+				case "/":
+					if _, err := writeResponse(c, "HTTP/1.1 200 OK\r\n\r\n"); err != nil {
+						log.Print(err)
+						return
+					}
+
+				default:
+					if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
+						log.Print(err)
+						return
+					}
+
+				}
+
 			} else {
-
-				_, err := c.Write([]byte("HTTP/1.1 404 Not Found\r\n\r\n"))
-
-				if err != nil {
+				if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
 					log.Print(err)
 					return
 				}
 			}
-
 		}(conn)
 	}
+}
+
+func writeResponse(c net.Conn, s string) (numBytes int, err error) {
+	return c.Write([]byte(s))
+
 }
