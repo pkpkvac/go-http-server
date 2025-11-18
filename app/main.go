@@ -52,6 +52,35 @@ func main() {
 
 				reqTarget := reqLine[1]
 
+				// finding User-Agent
+				userAgent := ""
+				for {
+					line, err := reader.ReadString('\n')
+					if err != nil {
+						log.Print(err)
+						return
+					}
+
+					agent, found := strings.CutPrefix(line, "User-Agent: ")
+
+					if found {
+						userAgent = agent
+						break
+					}
+
+					if strings.TrimSpace(line) == "" {
+						break
+					}
+				}
+
+				if strings.HasPrefix(reqTarget, "/user-agent") {
+					userAgent = strings.TrimSpace(userAgent)
+					if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", len(userAgent), userAgent)); err != nil {
+						log.Print(err)
+					}
+					return
+				}
+
 				if strings.HasPrefix(reqTarget, "/echo/") {
 					echo, _ := strings.CutPrefix(reqTarget, "/echo/")
 
