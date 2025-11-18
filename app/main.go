@@ -2,10 +2,12 @@ package main
 
 import (
 	"bufio"
+	"flag"
 	"fmt"
 	"log"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -16,6 +18,9 @@ var _ = os.Exit
 func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
 	fmt.Println("Logs from your program will appear here!")
+
+	dir := flag.String("directory", "", "opens a directory using --directory flag")
+	flag.Parse()
 
 	l, err := net.Listen("tcp", "0.0.0.0:4221")
 	if err != nil {
@@ -79,6 +84,40 @@ func main() {
 						log.Print(err)
 					}
 					return
+				}
+
+				if strings.HasPrefix(reqTarget, "/files/") {
+					f, _ := strings.CutPrefix(reqTarget, "/files/")
+
+					// absolute path, not relative to project!
+					fp := filepath.Join(*dir, f)
+
+					file, err := os.ReadFile(fp)
+					if err != nil {
+
+						if os.IsNotExist(err) {
+
+							if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
+								log.Print(err)
+								return
+							}
+							return
+						} else {
+
+							if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
+								log.Print(err)
+								return
+							}
+
+						}
+
+					}
+
+					if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %d\r\n\r\n%s", len(file), string(file))); err != nil {
+						log.Print(err)
+					}
+					return
+
 				}
 
 				if strings.HasPrefix(reqTarget, "/echo/") {
