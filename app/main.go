@@ -4,10 +4,12 @@ import (
 	"bufio"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -55,94 +57,169 @@ func main() {
 
 			if len(reqLine) == 3 && strings.HasPrefix(reqLine[1], "/") {
 
+				httpMethod := reqLine[0]
 				reqTarget := reqLine[1]
 
-				// finding User-Agent
-				userAgent := ""
-				for {
-					line, err := reader.ReadString('\n')
-					if err != nil {
-						log.Print(err)
-						return
-					}
+				switch httpMethod {
 
-					agent, found := strings.CutPrefix(line, "User-Agent: ")
+				case "POST":
 
-					if found {
-						userAgent = agent
-						break
-					}
+					// create a file
+					if strings.HasPrefix(reqTarget, "/files/") {
 
-					if strings.TrimSpace(line) == "" {
-						break
-					}
-				}
-
-				if strings.HasPrefix(reqTarget, "/user-agent") {
-					userAgent = strings.TrimSpace(userAgent)
-					if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", len(userAgent), userAgent)); err != nil {
-						log.Print(err)
-					}
-					return
-				}
-
-				if strings.HasPrefix(reqTarget, "/files/") {
-					f, _ := strings.CutPrefix(reqTarget, "/files/")
-
-					// absolute path, not relative to project!
-					fp := filepath.Join(*dir, f)
-
-					file, err := os.ReadFile(fp)
-					if err != nil {
-
-						if os.IsNotExist(err) {
-
-							if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
+						// finding User-Agent
+						contentLength := ""
+						for {
+							line, err := reader.ReadString('\n')
+							if err != nil {
 								log.Print(err)
 								return
 							}
-							return
-						} else {
 
-							if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
-								log.Print(err)
+							cl, found := strings.CutPrefix(line, "Content-Length: ")
+
+							if found {
+								contentLength = strings.TrimSpace(cl)
+							}
+
+							if strings.TrimSpace(line) == "" {
+								break
+							}
+						}
+
+						if contentLength == "" {
+
+							// if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
+							// log.Print(err)
+							return
+							// }
+
+						}
+
+						f, _ := strings.CutPrefix(reqTarget, "/files/")
+
+						// absolute path, not relative to project!
+						fp := filepath.Join(*dir, f)
+
+						byteLen, errC := strconv.Atoi(contentLength)
+
+						if errC != nil {
+							log.Print(errC)
+							return
+						}
+
+						buff := make([]byte, byteLen)
+
+						_, errR := io.ReadFull(reader, buff)
+						if errR != nil {
+							log.Print(errR)
+							return
+						}
+
+						os.WriteFile(fp, buff, 0666)
+
+						if _, err := writeResponse(c, "HTTP/1.1 201 Created\r\n\r\n"); err != nil {
+							log.Print(err)
+						}
+						return
+
+					}
+
+				case "GET":
+
+					// finding User-Agent
+					userAgent := ""
+					for {
+						line, err := reader.ReadString('\n')
+						if err != nil {
+							log.Print(err)
+							return
+						}
+
+						agent, found := strings.CutPrefix(line, "User-Agent: ")
+
+						if found {
+							userAgent = agent
+							break
+						}
+
+						if strings.TrimSpace(line) == "" {
+							break
+						}
+					}
+
+					if strings.HasPrefix(reqTarget, "/user-agent") {
+						userAgent = strings.TrimSpace(userAgent)
+						if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", len(userAgent), userAgent)); err != nil {
+							log.Print(err)
+						}
+						return
+					}
+
+					// This is the 'GET' file route
+					if strings.HasPrefix(reqTarget, "/files/") {
+						f, _ := strings.CutPrefix(reqTarget, "/files/")
+
+						// absolute path, not relative to project!
+						fp := filepath.Join(*dir, f)
+
+						file, err := os.ReadFile(fp)
+						if err != nil {
+
+							if os.IsNotExist(err) {
+
+								if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
+									log.Print(err)
+									return
+								}
 								return
+							} else {
+
+								if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
+									log.Print(err)
+									return
+								}
+
 							}
 
 						}
 
+						if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %d\r\n\r\n%s", len(file), string(file))); err != nil {
+							log.Print(err)
+						}
+						return
+
 					}
 
-					if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %d\r\n\r\n%s", len(file), string(file))); err != nil {
-						log.Print(err)
-					}
-					return
+					if strings.HasPrefix(reqTarget, "/echo/") {
+						echo, _ := strings.CutPrefix(reqTarget, "/echo/")
 
-				}
-
-				if strings.HasPrefix(reqTarget, "/echo/") {
-					echo, _ := strings.CutPrefix(reqTarget, "/echo/")
-
-					if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", len(echo), echo)); err != nil {
-						log.Print(err)
-					}
-					return
-				}
-
-				switch reqTarget {
-
-				case "/":
-					if _, err := writeResponse(c, "HTTP/1.1 200 OK\r\n\r\n"); err != nil {
-						log.Print(err)
+						if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", len(echo), echo)); err != nil {
+							log.Print(err)
+						}
 						return
 					}
 
+					switch reqTarget {
+
+					case "/":
+						if _, err := writeResponse(c, "HTTP/1.1 200 OK\r\n\r\n"); err != nil {
+							log.Print(err)
+							return
+						}
+
+					default:
+						if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
+							log.Print(err)
+							return
+						}
+
+					}
 				default:
 					if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
 						log.Print(err)
 						return
 					}
-
 				}
 
 			} else {
