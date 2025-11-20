@@ -256,6 +256,7 @@ func main() {
 						log.Print(err)
 						return
 					}
+					continue
 				}
 			}
 		}(conn)
