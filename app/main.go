@@ -161,7 +161,7 @@ func main() {
 
 							if os.IsNotExist(err) {
 
-								if _, err := writeResponse(c, "HTTP/1.1 500\r\n\r\n"); err != nil {
+								if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
 									log.Print(err)
 									return
 								}
