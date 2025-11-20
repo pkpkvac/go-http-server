@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"compress/gzip"
 	"flag"
 	"fmt"
 	"io"
@@ -201,7 +203,19 @@ func main() {
 
 						switch hasGzip {
 						case true:
-							if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Length: %d\r\n\r\n%s", len(echo), echo)); err != nil {
+
+							// use gzip to send the body back
+							var buf bytes.Buffer
+							zw := gzip.NewWriter(&buf)
+							_, err := zw.Write([]byte(echo))
+							if err != nil {
+								log.Print(err)
+								return
+							}
+							zw.Close()
+
+							// if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Length: %d\r\n\r\n%s", len(buf.Bytes()), buf.Bytes())); err != nil {
+							if _, err := writeResponseByBytes(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Length: %d\r\n\r\n", len(buf.Bytes())), buf.Bytes()); err != nil {
 								log.Print(err)
 								return
 							}
@@ -249,4 +263,14 @@ func main() {
 func writeResponse(c net.Conn, s string) (numBytes int, err error) {
 	return c.Write([]byte(s))
 
+}
+
+func writeResponseByBytes(c net.Conn, headers string, body []byte) (numBytes int, err error) {
+
+	n1, err := c.Write([]byte(headers))
+	if err != nil {
+		return n1, err
+	}
+	n2, err := c.Write(body)
+	return n1 + n2, err
 }
