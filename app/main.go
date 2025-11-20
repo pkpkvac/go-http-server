@@ -60,6 +60,39 @@ func main() {
 				httpMethod := reqLine[0]
 				reqTarget := reqLine[1]
 
+				userAgent := ""
+				acceptEncoding := ""
+				contentLength := ""
+
+				for {
+					line, err := reader.ReadString('\n')
+					if err != nil {
+						log.Print(err)
+						return
+					}
+
+					agent, found := strings.CutPrefix(line, "User-Agent: ")
+					aE, foundEncoding := strings.CutPrefix(line, "Accept-Encoding: ")
+					cl, foundCL := strings.CutPrefix(line, "Content-Length: ")
+
+					if foundCL {
+						contentLength = strings.TrimSpace(cl)
+					}
+
+					if foundEncoding {
+						acceptEncoding = strings.TrimSpace(aE)
+					}
+
+					if found {
+						userAgent = strings.TrimSpace(agent)
+						// break
+					}
+
+					if strings.TrimSpace(line) == "" {
+						break
+					}
+				}
+
 				switch httpMethod {
 
 				case "POST":
@@ -67,33 +100,8 @@ func main() {
 					// create a file
 					if strings.HasPrefix(reqTarget, "/files/") {
 
-						// finding User-Agent
-						contentLength := ""
-						for {
-							line, err := reader.ReadString('\n')
-							if err != nil {
-								log.Print(err)
-								return
-							}
-
-							cl, found := strings.CutPrefix(line, "Content-Length: ")
-
-							if found {
-								contentLength = strings.TrimSpace(cl)
-							}
-
-							if strings.TrimSpace(line) == "" {
-								break
-							}
-						}
-
 						if contentLength == "" {
-
-							// if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
-							// log.Print(err)
 							return
-							// }
-
 						}
 
 						f, _ := strings.CutPrefix(reqTarget, "/files/")
@@ -116,7 +124,12 @@ func main() {
 							return
 						}
 
-						os.WriteFile(fp, buff, 0666)
+						errW := os.WriteFile(fp, buff, 0666)
+
+						if errW != nil {
+							log.Print(errW)
+							return
+						}
 
 						if _, err := writeResponse(c, "HTTP/1.1 201 Created\r\n\r\n"); err != nil {
 							log.Print(err)
@@ -128,28 +141,8 @@ func main() {
 				case "GET":
 
 					// finding User-Agent
-					userAgent := ""
-					for {
-						line, err := reader.ReadString('\n')
-						if err != nil {
-							log.Print(err)
-							return
-						}
-
-						agent, found := strings.CutPrefix(line, "User-Agent: ")
-
-						if found {
-							userAgent = agent
-							break
-						}
-
-						if strings.TrimSpace(line) == "" {
-							break
-						}
-					}
 
 					if strings.HasPrefix(reqTarget, "/user-agent") {
-						userAgent = strings.TrimSpace(userAgent)
 						if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", len(userAgent), userAgent)); err != nil {
 							log.Print(err)
 						}
@@ -168,7 +161,7 @@ func main() {
 
 							if os.IsNotExist(err) {
 
-								if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
+								if _, err := writeResponse(c, "HTTP/1.1 500\r\n\r\n"); err != nil {
 									log.Print(err)
 									return
 								}
@@ -194,10 +187,19 @@ func main() {
 					if strings.HasPrefix(reqTarget, "/echo/") {
 						echo, _ := strings.CutPrefix(reqTarget, "/echo/")
 
-						if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", len(echo), echo)); err != nil {
-							log.Print(err)
+						switch acceptEncoding {
+						case "gzip":
+							if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Length: %d\r\n\r\n%s", len(echo), echo)); err != nil {
+								log.Print(err)
+								return
+							}
+
+						default:
+							if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", len(echo), echo)); err != nil {
+								log.Print(err)
+							}
+							return
 						}
-						return
 					}
 
 					switch reqTarget {
