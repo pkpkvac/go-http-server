@@ -153,7 +153,6 @@ func main() {
 							if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", len(userAgent), userAgent)); err != nil {
 								log.Print(err)
 							}
-							// return
 							continue
 						}
 
@@ -189,6 +188,7 @@ func main() {
 								log.Print(err)
 							}
 							// return
+							continue
 
 						}
 
@@ -221,12 +221,14 @@ func main() {
 									log.Print(err)
 									return
 								}
+								continue
 
 							default:
 								if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\n\r\n%s", len(echo), echo)); err != nil {
 									log.Print(err)
 								}
 								// return
+								continue
 							}
 						}
 
