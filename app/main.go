@@ -154,6 +154,7 @@ func main() {
 								log.Print(err)
 							}
 							// return
+							continue
 						}
 
 						// This is the 'GET' file route
@@ -234,20 +235,20 @@ func main() {
 						case "/":
 							if _, err := writeResponse(c, "HTTP/1.1 200 OK\r\n\r\n"); err != nil {
 								log.Print(err)
-								return
+								continue
 							}
 
 						default:
 							if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
 								log.Print(err)
-								return
+								continue
 							}
 
 						}
 					default:
 						if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
 							log.Print(err)
-							return
+							continue
 						}
 					}
 
