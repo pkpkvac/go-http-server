@@ -44,7 +44,7 @@ func main() {
 		// multiple connections may be served concurrently.
 		go func(c net.Conn) {
 
-			defer c.Close()
+			// defer c.Close()
 
 			reader := bufio.NewReader(c)
 
@@ -256,6 +256,8 @@ func main() {
 					return
 				}
 			}
+
+			c.Close()
 		}(conn)
 	}
 }
