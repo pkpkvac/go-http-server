@@ -61,7 +61,7 @@ func main() {
 				reqTarget := reqLine[1]
 
 				userAgent := ""
-				acceptEncoding := ""
+				acceptEncoding := []string{}
 				contentLength := ""
 
 				for {
@@ -80,7 +80,11 @@ func main() {
 					}
 
 					if foundEncoding {
-						acceptEncoding = strings.TrimSpace(aE)
+						encodings := strings.Split(strings.TrimSpace(aE), ",")
+						for i, enc := range encodings {
+							encodings[i] = strings.TrimSpace(enc)
+						}
+						acceptEncoding = encodings
 					}
 
 					if found {
@@ -186,9 +190,17 @@ func main() {
 
 					if strings.HasPrefix(reqTarget, "/echo/") {
 						echo, _ := strings.CutPrefix(reqTarget, "/echo/")
+						hasGzip := false
 
-						switch acceptEncoding {
-						case "gzip":
+						for _, enc := range acceptEncoding {
+							if strings.TrimSpace(enc) == "gzip" {
+								hasGzip = true
+								break
+							}
+						}
+
+						switch hasGzip {
+						case true:
 							if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Length: %d\r\n\r\n%s", len(echo), echo)); err != nil {
 								log.Print(err)
 								return
