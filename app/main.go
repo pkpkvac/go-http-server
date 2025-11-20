@@ -257,7 +257,7 @@ func main() {
 				}
 			}
 
-			c.Close()
+			// c.Close()
 		}(conn)
 	}
 }
