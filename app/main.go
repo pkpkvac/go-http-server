@@ -146,7 +146,12 @@ func main() {
 								return
 							}
 
-							if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 201 Created\r\n%s\r\n\r\n", connectionClose)); err != nil {
+							headers := "HTTP/1.1 201 Created\r\n"
+							if connectionClose != "" {
+								headers += connectionClose
+							}
+							headers += "\r\n"
+							if _, err := writeResponse(c, headers); err != nil {
 								log.Print(err)
 							}
 							if connectionClose != "" {
@@ -161,7 +166,12 @@ func main() {
 						// finding User-Agent
 
 						if strings.HasPrefix(reqTarget, "/user-agent") {
-							if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n%s\r\nContent-Length: %d\r\n\r\n%s", connectionClose, len(userAgent), userAgent)); err != nil {
+							headers := "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+							if connectionClose != "" {
+								headers += connectionClose
+							}
+							headers += fmt.Sprintf("Content-Length: %d\r\n\r\n", len(userAgent))
+							if _, err := writeResponse(c, headers+userAgent); err != nil {
 								log.Print(err)
 							}
 							if connectionClose != "" {
@@ -198,7 +208,12 @@ func main() {
 
 							}
 
-							if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n%s\r\nContent-Length: %d\r\n\r\n%s", connectionClose, len(file), string(file))); err != nil {
+							headers := "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
+							if connectionClose != "" {
+								headers += connectionClose
+							}
+							headers += fmt.Sprintf("Content-Length: %d\r\n\r\n", len(file))
+							if _, err := writeResponse(c, headers+string(file)); err != nil {
 								log.Print(err)
 							}
 							if connectionClose != "" {
@@ -233,8 +248,12 @@ func main() {
 								}
 								zw.Close()
 
-								// if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Length: %d\r\n\r\n%s", len(buf.Bytes()), buf.Bytes())); err != nil {
-								if _, err := writeResponseByBytes(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\n%s\r\nContent-Length: %d\r\n\r\n", connectionClose, len(buf.Bytes())), buf.Bytes()); err != nil {
+								headers := "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\n"
+								if connectionClose != "" {
+									headers += connectionClose
+								}
+								headers += fmt.Sprintf("Content-Length: %d\r\n\r\n", len(buf.Bytes()))
+								if _, err := writeResponseByBytes(c, headers, buf.Bytes()); err != nil {
 									log.Print(err)
 									return
 								}
@@ -244,7 +263,12 @@ func main() {
 								continue
 
 							default:
-								if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n%s\r\nContent-Length: %d\r\n\r\n%s", connectionClose, len(echo), echo)); err != nil {
+								headers := "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+								if connectionClose != "" {
+									headers += connectionClose
+								}
+								headers += fmt.Sprintf("Content-Length: %d\r\n\r\n", len(echo))
+								if _, err := writeResponse(c, headers+echo); err != nil {
 									log.Print(err)
 								}
 								if connectionClose != "" {
@@ -258,13 +282,19 @@ func main() {
 						switch reqTarget {
 
 						case "/":
-							if _, err := writeResponse(c, fmt.Sprintf("HTTP/1.1 200 OK\r\n%s\r\n\r\n", connectionClose)); err != nil {
+							headers := "HTTP/1.1 200 OK\r\n"
+							if connectionClose != "" {
+								headers += connectionClose
+							}
+							headers += "\r\n"
+							if _, err := writeResponse(c, headers); err != nil {
 								log.Print(err)
 								continue
 							}
 							if connectionClose != "" {
 								break
 							}
+							continue
 
 						default:
 							if _, err := writeResponse(c, "HTTP/1.1 404 Not Found\r\n\r\n"); err != nil {
