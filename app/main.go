@@ -155,7 +155,8 @@ func main() {
 								log.Print(err)
 							}
 							if connectionClose != "" {
-								break // Exit loop, defer will close
+								c.Close() // Explicitly close connection
+								return
 							}
 							// return
 
@@ -175,7 +176,8 @@ func main() {
 								log.Print(err)
 							}
 							if connectionClose != "" {
-								break
+								c.Close() // Explicitly close connection
+								return
 							}
 							continue
 						}
@@ -292,7 +294,8 @@ func main() {
 								continue
 							}
 							if connectionClose != "" {
-								break
+								c.Close() // Explicitly close connection
+								return
 							}
 							continue
 
